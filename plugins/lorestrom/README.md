@@ -5,7 +5,7 @@
 repositories, people and agents read through its MCP server. There is no local file mode. A
 repository that uses minerva moves over with `lorestrom:migrate`.
 
-## This version (0.5.1): lifecycle, migration, orchestrators, sweep and lint
+## This version (0.6.0): lifecycle, migration, orchestrators, sweep and lint
 
 - `lorestrom:init` links any Git repository to a Lorestrom project (found by the repository's
   remote, or created in a workspace you pick) and caches the link in the clone, or commits it
@@ -23,6 +23,10 @@ repository that uses minerva moves over with `lorestrom:migrate`.
   lapsed, it sends the person to their organization's Agents page,
   <https://www.lorestrom.com/agents>, for the filled-in command, then to sign in. See
   [Setup](#setup).
+- **Its own repository** (0.6.0): lorestrom moved from honerlaw/agent-marketplace to
+  [onerlaw/lorestrom-plugins](https://github.com/onerlaw/lorestrom-plugins), so it installs as
+  `lorestrom@lorestrom-plugins`. An install of `lorestrom@agent-marketplace` no longer updates:
+  see [Moving from agent-marketplace](#moving-from-agent-marketplace).
 - Worktrees live under `.lorestrom/worktrees/`, checkpoints under
   `<git-common-dir>/lorestrom/runtime/`.
 - The orchestrators run the whole lifecycle on Lorestrom: `propose-ship` with a person
@@ -45,8 +49,28 @@ repository that uses minerva moves over with `lorestrom:migrate`.
    chosen in the switcher. In Claude Code, run the `claude mcp add` command it shows, already
    filled in, then `/mcp` and sign in with the same account. Another MCP client connects to
    the address it shows.
-2. Install this plugin: `./install.sh lorestrom --host both`.
+2. Install this plugin from the
+   [lorestrom-plugins](https://github.com/onerlaw/lorestrom-plugins) marketplace:
+   - Claude Code: `/plugin marketplace add onerlaw/lorestrom-plugins`, then
+     `/plugin install lorestrom@lorestrom-plugins`.
+   - Codex: `codex plugin marketplace add onerlaw/lorestrom-plugins`, then
+     `codex plugin add lorestrom@lorestrom-plugins`.
+   - From a clone of that repository: `./install.sh lorestrom --host both`.
 3. In a repository, run `lorestrom:init`, or `lorestrom:migrate` in one that uses minerva.
+
+### Moving from agent-marketplace
+
+Up to 0.5.1 lorestrom shipped in honerlaw/agent-marketplace as `lorestrom@agent-marketplace`.
+That copy no longer updates. Remove it, then install from this marketplace as above:
+
+- Claude Code, installed from the marketplace: `/plugin uninstall lorestrom@agent-marketplace`.
+- Claude Code, installed from a clone with `./install.sh`: remove the `~/.claude/plugins/lorestrom`
+  link and the `lorestrom@agent-marketplace` entry under `enabledPlugins` in
+  `~/.claude/settings.json`.
+- Codex: `codex plugin remove lorestrom@agent-marketplace`.
+
+A repository's Lorestrom link and its records are unaffected: they live in Lorestrom and the
+clone, not in the plugin.
 
 ## Migrating from minerva
 
@@ -83,8 +107,13 @@ keeps working in repositories that have not moved.
 
 - `scripts/knowledge_lint.py` and `scripts/knowledge_spans.py` are **byte-identical copies** of
   minerva's, so import parses entries exactly as minerva's catalog does.
-  `tests/test_lorestrom_plugin.py` fails when they differ. A minerva change to either file
-  copies it here in the same PR and bumps lorestrom's patch version.
+  `tests/test_lorestrom_plugin.py` fails when they differ. minerva lives in
+  honerlaw/agent-marketplace, so the tests read a checkout of it (`tests/minerva_checkout.py`):
+  CI's pinned job uses the commit in `tests/minerva.ref`, and a daily drift job uses its `main`.
+  When the daily drift job fails because minerva changed one of them, copy minerva's file
+  here, bump tests/minerva.ref and lorestrom's patch version. The drift job can also fail on a
+  minerva change to `plugin_guard.py`, which the runtime tests run against, or to a skill
+  contract the ported tests compare: then lorestrom adapts, with no copy to sync.
 - `scripts/work_status.py` is a byte-identical copy of minerva's phase parser, checked the same way.
 - `scripts/plugin_guard.py` and `scripts/lorestrom_runtime.py` are adapted copies of minerva's.
 - The 12 lifecycle and read-side skills were copied from minerva verbatim in one commit and
