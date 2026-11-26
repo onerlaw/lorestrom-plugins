@@ -1,0 +1,81 @@
+name: tests
+
+# lorestrom's tests need minerva, which lives in honerlaw/agent-marketplace (see
+# tests/minerva_checkout.py). Two jobs check against it:
+#
+# - pinned: every push and pull request, against the agent-marketplace commit in
+#   tests/minerva.ref, so a minerva change never breaks an unrelated lorestrom change.
+# - drift: daily and on demand, against agent-marketplace's main. A failure means minerva
+#   moved: sync the shared copy (plugins/lorestrom/README.md, Maintainer notes), bump
+#   tests/minerva.ref and lorestrom's patch version. GitHub emails the owner when a scheduled
+#   run fails.
+#
+# The whole suite runs (`pytest tests/`), so a new test module is never left out, and no test
+# skips for a missing minerva: conftest stops the run instead.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  pinned:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the minerva pin
+        id: pin
+        run: echo "ref=$(tr -d '[:space:]' < tests/minerva.ref)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: honerlaw/agent-marketplace
+          ref: ${{ steps.pin.outputs.ref }}
+          path: minerva
+
+      - name: The checkout is the pinned commit
+        run: test "$(git -C minerva rev-parse HEAD)" = "${{ steps.pin.outputs.ref }}"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - run: pip install pytest
+
+      - name: Tests against the pinned minerva
+        env:
+          MINERVA_ROOT: ${{ github.workspace }}/minerva
+        run: python -m pytest tests/ -q -rs
+
+  drift:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: honerlaw/agent-marketplace
+          ref: main
+          path: minerva
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install pytest
+
+      - name: Tests against minerva's main
+        env:
+          MINERVA_ROOT: ${{ github.workspace }}/minerva
+        run: |
+          echo "agent-marketplace main is $(git -C minerva rev-parse HEAD); pinned $(cat tests/minerva.ref)"
+          python -m pytest tests/ -q -rs

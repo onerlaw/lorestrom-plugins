@@ -1,0 +1,20 @@
+{
+  "name": "lorestrom-plugins",
+  "interface": {
+    "displayName": "Lorestrom Plugins"
+  },
+  "plugins": [
+    {
+      "name": "lorestrom",
+      "source": {
+        "source": "local",
+        "path": "./plugins/lorestrom"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
